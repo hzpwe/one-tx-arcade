@@ -1,0 +1,71 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-grotesk), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, monospace;
+  --color-ivory: #f2f0eb;
+  --color-bezel: #e7e4dc;
+  --color-line: #d5d0c6;
+  --color-ink: #141414;
+  --color-muted: #6e6a63;
+  --color-screen: #0a0a0a;
+  --color-orange: #ff5500;
+}
+
+html,
+body {
+  background: #f2f0eb;
+  color: #141414;
+}
+
+body {
+  min-height: 100%;
+}
+
+::selection {
+  background: #ff5500;
+  color: #fff;
+}
+
+button,
+input,
+textarea {
+  font: inherit;
+}
+
+textarea,
+pre,
+.scroll {
+  scrollbar-width: thin;
+  scrollbar-color: #6e6a63 transparent;
+}
+
+@keyframes led {
+  0%,
+  100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
+.led-live {
+  animation: led 1.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .led-live { animation: none; }
+}
+
+.monitor:fullscreen {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  padding: 0;
+}
+
+.monitor:fullscreen .viewport {
+  width: min(100vw, 160vh);
+  height: min(100vh, 62.5vw);
+  aspect-ratio: 16 / 10;
+}
