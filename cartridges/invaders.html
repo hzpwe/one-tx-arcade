@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>INVADERS</title>
+<style>
+html,body{margin:0;height:100%;background:#0A0A0A;overflow:hidden;touch-action:none}
+canvas{width:100%;height:100%;display:block;image-rendering:pixelated;touch-action:none}
+</style>
+</head>
+<body>
+<canvas id="c" width="320" height="200"></canvas>
+<script>
+const c = document.getElementById('c');
+const g = c.getContext('2d');
+const SPR = [0x104, 0x088, 0x1fc, 0x376, 0x7ff, 0x5fd, 0x505, 0x0d8];
+let left = 0, right = 0, pointer = null;
+let wave, score, lives, over, px, shot, ebs, grid, fx, fy, dir, tick, bunk, ufo, hurt, frame;
+
+function boot() {
+  wave = 1; score = 0; lives = 3; over = 0; px = 148; shot = null; ebs = [];
+  hurt = 0; ufo = null; frame = 0;
+  bunk = makeBunkers();
+  waveIn();
+}
+function makeBunkers() {
+  const all = [];
+  for (let i = 0; i < 3; i++) {
+    const cells = [];
+    for (let r = 0; r < 5; r++) for (let col = 0; col < 12; col++) {
+      if (r > 2 && col > 3 && col < 8) continue;
+      if (r === 0 && (col === 0 || col === 11)) continue;
+      cells.push({ x: 18 + i * 104 + col * 3, y: 142 + r * 3 });
+    }
+    all.push(cells);
+  }
+  return all;
+}
+function waveIn() {
+  grid = [];
+  for (let r = 0; r < 3; r++) for (let col = 0; col < 8; col++) grid.push({ c: col, r, a: 1 });
+  fx = 24; fy = 28; dir = 1; tick = 0; ufo = null;
+}
+function aliveCount() {
+  let n = 0;
+  for (const e of grid) if (e.a) n++;
+  return n;
+}
+function fire() {
+  if (over) { boot(); return; }
+  if (!shot) shot = { x: px + 10, y: 170 };
+}
+function hitCell(x, y) {
+  for (const cells of bunk) {
+    for (let i = cells.length - 1; i >= 0; i--) {
+      const q = cells[i];
+      if (x >= q.x && x <= q.x + 3 && y >= q.y && y <= q.y + 4) {
+        cells.splice(i, 1);
+        return true;
+      }
+    }
+  }
+  return false;
+}
+function spr(x0, y0) {
+  g.fillStyle = '#FF5500';
+  for (let r = 0; r < 8; r++) {
+    for (let col = 0; col < 11; col++) {
+      if (SPR[r] & (1 << (10 - col))) g.fillRect(x0 + col * 2, y0 + r * 2, 2, 2);
+    }
+  }
+}
+addEventListener('keydown', (e) => {
+  const k = e.key.toLowerCase();
+  if (k === 'arrowleft' || k === 'a') left = 1;
+  if (k === 'arrowright' || k === 'd') right = 1;
+  if (k === 'arrowup' || k === 'arrowdown' || k === 'arrowleft' || k === 'arrowright' || e.code === 'Space') e.preventDefault();
+  if ((e.code === 'Space' || k === 'w' || k === 'arrowup') && !e.repeat) fire();
+  if (k === 'r') boot();
+});
+addEventListener('keyup', (e) => {
+  const k = e.key.toLowerCase();
+  if (k === 'arrowleft' || k === 'a') left = 0;
+  if (k === 'arrowright' || k === 'd') right = 0;
+});
+addEventListener('pointerdown', (e) => {
+  if (over) { boot(); return; }
+  pointer = e.clientX;
+  fire();
+});
+addEventListener('pointermove', (e) => { if (e.buttons) pointer = e.clientX; });
+addEventListener('pointerup', () => { pointer = null; });
+addEventListener('contextmenu', (e) => e.preventDefault());
+
+function loop() {
+  frame++;
+  if (!over) {
+    if (left) px -= 1.8;
+    if (right) px += 1.8;
+    if (pointer != null) {
+      const r = c.getBoundingClientRect();
+      const tx = (pointer - r.left) / r.width * 320 - 10;
+      px += Math.sign(tx - px) * Math.min(2.2, Math.abs(tx - px));
+    }
+    if (px < 4) px = 4;
+    if (px > 296) px = 296;
+    if (hurt > 0) hurt--;
+    if (shot) {
+      shot.y -= 3.4;
+      if (hitCell(shot.x, shot.y) || shot.y < 16) shot = null;
+      else if (ufo && shot.x > ufo.x && shot.x < ufo.x + 20 && shot.y < 26) {
+        score += 100; ufo = null; shot = null;
+      } else if (shot) {
+        for (const e of grid) if (e.a) {
+          const X = fx + e.c * 26, Y = fy + e.r * 20;
+          if (shot.x > X && shot.x < X + 22 && shot.y > Y && shot.y < Y + 16) {
+            e.a = 0; shot = null; score += (4 - e.r) * 10;
+            break;
+          }
+        }
+      }
+    }
+    tick++;
+    const n = aliveCount();
+    const spd = Math.max(4, 16 - (24 - n) - wave);
+    if (n === 0) { wave++; score += 50; waveIn(); }
+    else if (tick % spd === 0) {
+      let L = 999, R = -1, B = 0;
+      for (const e of grid) if (e.a) {
+        const X = fx + e.c * 26, Y = fy + e.r * 20;
+        if (X < L) L = X;
+        if (X > R) R = X;
+        if (Y > B) B = Y;
+      }
+      if (dir > 0 && R + 22 >= 316) { dir = -1; fy += 8; }
+      else if (dir < 0 && L <= 4) { dir = 1; fy += 8; }
+      else fx += dir * 4;
+      if (B + 16 >= 168) over = 1;
+      if (!ufo && Math.random() < 0.18) ufo = { x: dir > 0 ? -22 : 320, v: dir > 0 ? 1.6 : -1.6 };
+      if (Math.random() < 0.34) {
+        const cols = grid.filter((e) => e.a);
+        const e = cols[(Math.random() * cols.length) | 0];
+        if (e) ebs.push({ x: fx + e.c * 26 + 10, y: fy + e.r * 20 + 16 });
+      }
+    }
+    if (ufo) {
+      ufo.x += ufo.v;
+      if (ufo.x < -24 || ufo.x > 324) ufo = null;
+    }
+    for (let i = ebs.length - 1; i >= 0; i--) {
+      const b = ebs[i];
+      b.y += 1.55;
+      if (hitCell(b.x, b.y) || b.y > 198) { ebs.splice(i, 1); continue; }
+      if (!hurt && b.y > 168 && b.y < 186 && b.x > px && b.x < px + 20) {
+        ebs.splice(i, 1); lives--; hurt = 50;
+        if (lives <= 0) over = 1;
+      }
+    }
+  }
+  g.fillStyle = '#0A0A0A';
+  g.fillRect(0, 0, 320, 200);
+  g.fillStyle = '#141414';
+  for (let i = 4; i < 320; i += 8) for (let j = 20; j < 196; j += 8) g.fillRect(i, j, 1, 1);
+  for (const cells of bunk) {
+    g.fillStyle = '#FF5500';
+    for (const q of cells) g.fillRect(q.x, q.y, 3, 3);
+  }
+  const bob = (tick & 8) ? 1 : 0;
+  for (const e of grid) if (e.a) spr(fx + e.c * 26, fy + e.r * 20 + bob);
+  if (ufo) {
+    g.fillStyle = '#FF5500';
+    g.fillRect(ufo.x, 18, 20, 6);
+    g.fillStyle = '#F2F0EB';
+    g.fillRect(ufo.x + 7, 20, 5, 2);
+  }
+  g.fillStyle = '#F2F0EB';
+  for (const b of ebs) g.fillRect(b.x, b.y, 2, 4);
+  if (shot) {
+    g.fillRect(shot.x, shot.y, 2, 5);
+    g.fillStyle = '#6E6A63';
+    g.fillRect(shot.x, shot.y + 5, 1, 6);
+  }
+  if (!hurt || (hurt & 2)) {
+    g.fillStyle = '#F2F0EB';
+    g.fillRect(px, 178, 20, 3);
+    g.fillRect(px + 8, 172, 4, 6);
+  }
+  g.fillStyle = '#0A0A0A';
+  g.fillRect(0, 0, 320, 16);
+  g.fillStyle = '#F2F0EB';
+  g.font = '8px ui-monospace,monospace';
+  g.fillText('SCORE ' + String(score).padStart(6, '0'), 8, 11);
+  g.fillText('WAVE ' + String(wave).padStart(2, '0'), 138, 11);
+  g.fillText('LIVES', 248, 11);
+  g.fillStyle = '#FF5500';
+  for (let i = 0; i < lives; i++) {
+    g.beginPath();
+    g.moveTo(278 + i * 10, 12);
+    g.lineTo(282 + i * 10, 6);
+    g.lineTo(286 + i * 10, 12);
+    g.fill();
+  }
+  if (over) {
+    g.fillStyle = 'rgba(10,10,10,.78)';
+    g.fillRect(70, 78, 180, 44);
+    g.fillStyle = '#FF5500';
+    g.font = '12px ui-monospace,monospace';
+    g.fillText('GAME OVER', 112, 98);
+    g.fillStyle = '#F2F0EB';
+    g.font = '8px ui-monospace,monospace';
+    g.fillText('R / SPACE / TAP', 108, 112);
+  }
+  requestAnimationFrame(loop);
+}
+boot();
+loop();
+</script>
+</body>
+</html>
